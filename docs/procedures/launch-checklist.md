@@ -25,6 +25,7 @@ Everything that must be true in production before residents rely on the CVH for 
 | `cvh-health` (every minute); the heartbeat answers 200 | 2026-10-06 | product owner |
 | `cvh-expire` (every minute) | 2026-10-06 | product owner |
 | `cvh-subscriber-measures` (05:05 UTC daily) | 2026-10-06 | product owner |
+| `cvh-cron-history-cleanup` (08:17 UTC daily; keeps 7 days of `cron.job_run_details`) | 2026-12-21 | Claude, with the product owner's go-ahead |
 | `cron.log_run` is on, checked as `postgres` (the app's login cannot read the `cron` schema): `show cron.log_run;` and `select count(*) from cron.job_run_details where start_time > now() - interval '1 hour';` returns more than 0. If it is off, `health_job_failures` sees only the HTTP jobs' failures, not a failed SQL-only job (the purges) (SIT 2026-10-08, O3: the run history looked empty) | | |
 | **The app's database password rotated before any phone number is stored** (SIT 2026-10-08, F1: it is short and guessable, and the pooler is public): as `postgres`, `alter role cvh_app_login password '…'` with 32 random bytes (`openssl rand -hex 32`); then `DATABASE_URL` in Vercel (Production **and** Preview), `SEARCH_TEST_DATABASE_URL` in GitHub `production`, a redeploy, the heartbeat answers 200, and a line in the [rotation record](rotate-secrets.md#rotation-record) | | IT lead |
 | `cvh-messaging-config` (daily; needs the Twilio settings above) | | |

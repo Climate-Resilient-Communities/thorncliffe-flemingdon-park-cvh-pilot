@@ -256,6 +256,18 @@ $$);
 
 To stop it, `select cron.unschedule('cvh-health')`; the heartbeat then answers 503 within 3 minutes and the outside check emails the on-call Admins.
 
+**Keeping pg_cron's run history small.** pg_cron keeps a row in `cron.job_run_details` for every run and never deletes one, and the health job counts
+failed runs by reading the whole table every minute (`health_job_failures`, which has no index to use). By 2026-12-20 the table held 196 MB of the
+database's 222 MB; reading it took over 60 s on the free compute, the health runs piled up on each other's locks until the pooler ran out of connections,
+and the heartbeat answered `database_unreachable` and `health_job_stale` (2026-12-20 06:51 to 07:22 UTC and 2026-12-21 from 05:19 UTC until at least 06:54 UTC). The
+table was emptied on 2026-12-21 (`truncate cron.job_run_details`, as `postgres`) and this job keeps it to the last 7 days. The owner schedules it once, in
+production's SQL editor as `postgres`:
+
+```sql
+-- 4a. Delete pg_cron runs older than 7 days, daily at 08:17 UTC.
+select cron.schedule('cvh-cron-history-cleanup', '17 8 * * *', $$delete from cron.job_run_details where start_time < now() - interval '7 days'$$);
+```
+
 **The heartbeat and the outside check (S09.01).** `GET /api/health/heartbeat` (or `HEAD`) answers 200 with an empty body only if the health job judged
 every condition less than 3 minutes ago and Twilio sign-in is not failing; else 503, whose plain-text body (`GET` only; `HEAD` has no body) is one
 short code naming what is failing. Always `Cache-Control: no-store` and no cookie; it is public and needs no secret, and says nothing else (no number,
